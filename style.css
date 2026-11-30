@@ -109,6 +109,21 @@ input[type="color"]::-moz-color-swatch { border: none; border-radius: 50%; }
 .color-picker-wrap input[type="color"] { width: 26px; height: 26px; }
 .color-dot { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }
 
+/* Couronne sur le rond de couleur (Dev) */
+.color-dot-wrap { position: relative; display: inline-flex; flex: none; }
+.crowned .color-dot { width: 12px; height: 12px; }
+.crown {
+    position: absolute;
+    left: 50%; bottom: 100%;
+    width: 15px; height: 10px;
+    transform: translate(-50%, 3px) rotate(-8deg);
+    filter: drop-shadow(0 0 3px rgba(251, 191, 36, 0.7));
+    pointer-events: none;
+}
+.color-picker-wrap.crowned { position: relative; }
+.color-picker-wrap.crowned .crown { width: 22px; height: 15px; transform: translate(-50%, 4px) rotate(-8deg); }
+.color-picker-wrap.crowned { margin-top: 8px; }
+
 /* --- MISE EN PAGE PRINCIPALE --- */
 .main-wrapper {
     display: flex;

@@ -45,6 +45,14 @@ function hslToHex(h, s, l) {
     return '#' + [f(0), f(8), f(4)].map(x => x.toString(16).padStart(2, '0')).join('');
 }
 
+// Couronne dorée (réservée au compte Dev)
+const CROWN_SVG = `<svg class="crown" viewBox="0 0 24 16" aria-hidden="true">
+    <path d="M2.5 14 L1.5 4.5 L7.5 9 L12 2 L16.5 9 L22.5 4.5 L21.5 14 Z" fill="#fbbf24" stroke="#b45309" stroke-width="1.2" stroke-linejoin="round"/>
+    <rect x="2.5" y="12.2" width="19" height="2.6" rx="0.8" fill="#f59e0b" stroke="#b45309" stroke-width="1"/>
+    <circle cx="1.5" cy="4.5" r="1.5" fill="#fde68a"/><circle cx="12" cy="2" r="1.6" fill="#fde68a"/><circle cx="22.5" cy="4.5" r="1.5" fill="#fde68a"/>
+</svg>`;
+const CROWNED_USERS = ["Dev"];
+
 // Couleur d'un utilisateur : choisie > historique > générée à partir du pseudo
 function couleurUser(pseudo) {
     const u = usersMap[pseudo];
@@ -137,6 +145,11 @@ async function ouvrirSession(docId, data) {
     document.getElementById('user-display').innerText = "Utilisateur : " + data.id;
     usersMap[data.id] = data;
     document.getElementById('colorPicker').value = couleurUser(data.id);
+    if (CROWNED_USERS.includes(data.id)) {
+        const wrap = document.querySelector('.color-picker-wrap');
+        wrap.classList.add('crowned');
+        wrap.insertAdjacentHTML('beforeend', CROWN_SVG);
+    }
 
     initColorPicker();
     initChat();
@@ -285,7 +298,7 @@ function initUsersPresence() {
         docs.forEach(user => {
             const div = document.createElement('div');
             div.className = 'user-item';
-            div.innerHTML = `<div class="status-indicator ${estEnLigne(user) ? 'online' : 'offline'}"></div><span class="color-dot" style="background:${escapeHtml(couleurUser(user.id))}"></span><span>${escapeHtml(user.id)}</span>`;
+            div.innerHTML = `<div class="status-indicator ${estEnLigne(user) ? 'online' : 'offline'}"></div><span class="color-dot-wrap${CROWNED_USERS.includes(user.id) ? ' crowned' : ''}"><span class="color-dot" style="background:${escapeHtml(couleurUser(user.id))}"></span>${CROWNED_USERS.includes(user.id) ? CROWN_SVG : ''}</span><span>${escapeHtml(user.id)}</span>`;
             usersList.appendChild(div);
         });
     }
