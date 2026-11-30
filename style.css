@@ -76,6 +76,39 @@ body {
 .login-box button:hover { filter: brightness(1.2); }
 .error-msg { color: var(--accent-red); margin-top: 15px; display: none; font-size: 0.9rem; }
 
+.login-box a { color: var(--accent-blue); text-decoration: none; font-weight: 600; }
+.login-box a:hover { text-decoration: underline; }
+.switch-text { margin-top: 18px; font-size: 0.85rem; color: var(--text-muted); }
+.login-box button:disabled { opacity: 0.5; cursor: not-allowed; }
+
+/* Sélecteur de couleur (inscription) */
+.color-field { text-align: left; margin-bottom: 15px; }
+.color-field > label { display: block; font-size: 0.85rem; color: var(--text-muted); margin-bottom: 8px; }
+.color-row { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; }
+.login-box .color-row input[type="color"],
+.color-picker-wrap input[type="color"] {
+    -webkit-appearance: none; appearance: none;
+    width: 40px; height: 40px; padding: 0; margin: 0;
+    border: 2px solid var(--border); border-radius: 50%;
+    background: none; cursor: pointer; flex: none; overflow: hidden;
+}
+input[type="color"]::-webkit-color-swatch-wrapper { padding: 0; }
+input[type="color"]::-webkit-color-swatch { border: none; border-radius: 50%; }
+input[type="color"]::-moz-color-swatch { border: none; border-radius: 50%; }
+.swatches { display: flex; flex-wrap: wrap; gap: 6px; }
+.login-box .swatch {
+    width: 22px; height: 22px; padding: 0; border-radius: 50%;
+    border: 2px solid transparent; cursor: pointer;
+}
+.login-box .swatch:hover { border-color: white; filter: none; }
+.color-preview { max-width: 100%; margin-bottom: 8px; border: 1px solid transparent; }
+.hint { display: block; color: var(--text-muted); font-size: 0.75rem; }
+
+/* Sélecteur de couleur (chat) */
+.color-picker-wrap { display: flex; align-items: center; }
+.color-picker-wrap input[type="color"] { width: 26px; height: 26px; }
+.color-dot { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }
+
 /* --- MISE EN PAGE PRINCIPALE --- */
 .main-wrapper {
     display: flex;

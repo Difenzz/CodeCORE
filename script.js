@@ -31,72 +31,297 @@ function afficherNotification(message) {
     setTimeout(() => { toast.remove(); }, 3000);
 }
 
-// Gestion de la Connexion
+// ---------- Utilitaires ----------
+const LEGACY_NAMES = { Ghost: "Lorenzo", Chicky7: "Sabry", Dev: "Enzo" };
+const DEFAULT_COLOR = "#3b82f6";
+// Couleurs historiques des comptes créés avant l'ajout du choix de couleur
+const LEGACY_COLORS = { Ghost: "#3f3f46", Chicky7: "#854d0e", Dev: "#5b21b6" };
+
+function hslToHex(h, s, l) {
+    s /= 100; l /= 100;
+    const k = n => (n + h / 30) % 12;
+    const a = s * Math.min(l, 1 - l);
+    const f = n => Math.round(255 * (l - a * Math.max(-1, Math.min(k(n) - 3, Math.min(9 - k(n), 1)))));
+    return '#' + [f(0), f(8), f(4)].map(x => x.toString(16).padStart(2, '0')).join('');
+}
+
+// Couleur d'un utilisateur : choisie > historique > générée à partir du pseudo
+function couleurUser(pseudo) {
+    const u = usersMap[pseudo];
+    if (u && u.color) return u.color;
+    if (LEGACY_COLORS[pseudo]) return LEGACY_COLORS[pseudo];
+    let h = 0;
+    for (const ch of String(pseudo)) h = (h * 31 + ch.charCodeAt(0)) % 360;
+    return hslToHex(h, 55, 40);
+}
+
+// Présence : un utilisateur est "en ligne" seulement s'il a donné signe de vie récemment
+const HEARTBEAT_MS = 30000;
+const ONLINE_TIMEOUT_MS = 120000;
+let heartbeatTimer = null;
+
+function estEnLigne(user) {
+    if (!user.isOnline || !user.lastSeen) return false;
+    const t = user.lastSeen.toDate ? user.lastSeen.toDate().getTime() : Number(user.lastSeen);
+    return Date.now() - t < ONLINE_TIMEOUT_MS;
+}
+
+function demarrerHeartbeat() {
+    const ping = () => db.collection("users").doc(currentUserDocId).update({
+        isOnline: true,
+        lastSeen: firebase.firestore.FieldValue.serverTimestamp()
+    }).catch(() => {});
+    ping();
+    heartbeatTimer = setInterval(ping, HEARTBEAT_MS);
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) ping(); });
+}
+
+function passerHorsLigne() {
+    if (!currentUserDocId) return;
+    clearInterval(heartbeatTimer);
+    return db.collection("users").doc(currentUserDocId).update({ isOnline: false }).catch(() => {});
+}
+const SWATCHES = ["#3b82f6", "#10b981", "#ef4444", "#f59e0b", "#8b5cf6", "#ec4899", "#06b6d4", "#84cc16"];
+
+let usersMap = {};        // pseudo -> données utilisateur (dont la couleur)
+let cachedMessages = [];  // derniers messages reçus
+
+function escapeHtml(str) {
+    return String(str ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+}
+
+// Texte noir ou blanc selon la luminosité de la couleur choisie (lisibilité)
+function couleurTexte(hex) {
+    const n = parseInt(hex.replace('#', ''), 16);
+    const r = (n >> 16) & 255, g = (n >> 8) & 255, b = n & 255;
+    return (0.299 * r + 0.587 * g + 0.114 * b) > 150 ? '#111111' : '#ffffff';
+}
+
+async function hashMdp(mdp) {
+    if (window.crypto && crypto.subtle) {
+        const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(mdp));
+        return 'sha256:' + Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2, '0')).join('');
+    }
+    return mdp; // contexte non sécurisé : pas de hash possible
+}
+
+// Compatible avec les anciens comptes (mot de passe en clair) et les nouveaux (hash)
+async function mdpCorrect(stored, saisi) {
+    if (typeof stored === 'string' && stored.startsWith('sha256:')) {
+        return stored === await hashMdp(saisi);
+    }
+    return stored === saisi;
+}
+
+// ---------- Basculer Connexion / Inscription ----------
+function afficherPanel(nom) {
+    document.getElementById('loginPanel').style.display = nom === 'login' ? 'block' : 'none';
+    document.getElementById('registerPanel').style.display = nom === 'register' ? 'block' : 'none';
+}
+document.getElementById('showRegister').addEventListener('click', (e) => { e.preventDefault(); afficherPanel('register'); });
+document.getElementById('showLogin').addEventListener('click', (e) => { e.preventDefault(); afficherPanel('login'); });
+
+// ---------- Ouverture de session ----------
+async function ouvrirSession(docId, data) {
+    currentUsername = data.id;
+    currentUserDocId = docId;
+
+    await db.collection("users").doc(docId).update({
+        isOnline: true,
+        lastSeen: firebase.firestore.FieldValue.serverTimestamp()
+    });
+    demarrerHeartbeat();
+
+    document.getElementById('login-screen').style.display = 'none';
+    document.getElementById('app-content').style.display = 'flex';
+    document.getElementById('user-display').innerText = "Utilisateur : " + data.id;
+    usersMap[data.id] = data;
+    document.getElementById('colorPicker').value = couleurUser(data.id);
+
+    initColorPicker();
+    initChat();
+    initCollaborativeEditor();
+    initUsersPresence();
+}
+
+// ---------- Connexion ----------
 async function tenterConnexion() {
-    const idField = document.getElementById('loginId');
-    const pwdField = document.getElementById('loginPwd');
-    const id = idField.value.trim();
-    const mdp = pwdField.value.trim();
+    const id = document.getElementById('loginId').value.trim();
+    const mdp = document.getElementById('loginPwd').value.trim();
+    const errorEl = document.getElementById('loginError');
+    errorEl.style.display = 'none';
 
     try {
-        const query = await db.collection("users").where("id", "==", id).where("Mdp", "==", mdp).get();
-        if (!query.empty) {
-            currentUsername = id;
-            currentUserDocId = query.docs[0].id;
-            
-            // Passage en ligne
-            await db.collection("users").doc(currentUserDocId).update({ isOnline: true });
-            
-            document.getElementById('login-screen').style.display = 'none';
-            document.getElementById('app-content').style.display = 'flex';
-            document.getElementById('user-display').innerText = "Utilisateur : " + id;
-            
-            initChat();
-            initCollaborativeEditor();
-            initUsersPresence();
-        } else {
-            document.getElementById('loginError').style.display = 'block';
+        const snap = await db.collection("users").where("id", "==", id).get();
+        let found = null;
+        for (const d of snap.docs) {
+            if (await mdpCorrect(d.data().Mdp, mdp)) { found = d; break; }
         }
-    } catch (e) { 
-        console.error("Erreur de connexion:", e); 
+        if (found) {
+            await ouvrirSession(found.id, found.data());
+        } else {
+            errorEl.style.display = 'block';
+        }
+    } catch (e) {
+        console.error("Erreur de connexion:", e);
     }
 }
 
-// Écouteurs d'événements pour le Login
+// ---------- Création de compte ----------
+async function creerCompte() {
+    const id = document.getElementById('regId').value.trim();
+    const mdp = document.getElementById('regPwd').value.trim();
+    const mdp2 = document.getElementById('regPwd2').value.trim();
+    const color = document.getElementById('regColor').value;
+    const errorEl = document.getElementById('registerError');
+    const btn = document.getElementById('registerBtn');
+
+    const erreur = (msg) => { errorEl.innerText = msg; errorEl.style.display = 'block'; };
+    errorEl.style.display = 'none';
+
+    if (id.length < 3 || id.length > 20) return erreur("Le pseudo doit faire entre 3 et 20 caractères.");
+    if (mdp.length < 6) return erreur("Le mot de passe doit faire au moins 6 caractères.");
+    if (mdp !== mdp2) return erreur("Les mots de passe ne correspondent pas.");
+
+    btn.disabled = true;
+    try {
+        // Pseudo déjà pris ? (insensible à la casse)
+        const all = await db.collection("users").get();
+        const pris = all.docs.some(d => String(d.data().id).toLowerCase() === id.toLowerCase());
+        if (pris) { btn.disabled = false; return erreur("Ce pseudo est déjà utilisé."); }
+
+        const data = {
+            id: id,
+            Mdp: await hashMdp(mdp),
+            color: color,
+            isOnline: false,
+            createdAt: firebase.firestore.FieldValue.serverTimestamp()
+        };
+        const ref = await db.collection("users").add(data);
+        await ouvrirSession(ref.id, data);
+    } catch (e) {
+        console.error("Erreur de création de compte:", e);
+        erreur("Impossible de créer le compte. Réessaie plus tard.");
+    }
+    btn.disabled = false;
+}
+
+// ---------- Choix de couleur dans le formulaire d'inscription ----------
+(function initRegisterColor() {
+    const colorInput = document.getElementById('regColor');
+    const swatches = document.getElementById('regSwatches');
+    const preview = document.getElementById('regPreview');
+    const previewName = document.getElementById('regPreviewName');
+    const nameInput = document.getElementById('regId');
+
+    function majPreview() {
+        preview.style.background = colorInput.value;
+        preview.style.borderColor = colorInput.value;
+        preview.style.color = couleurTexte(colorInput.value);
+        previewName.innerText = nameInput.value.trim() || "Pseudo";
+    }
+
+    SWATCHES.forEach(c => {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'swatch';
+        b.style.background = c;
+        b.title = c;
+        b.addEventListener('click', () => { colorInput.value = c; majPreview(); });
+        swatches.appendChild(b);
+    });
+
+    colorInput.addEventListener('input', majPreview);
+    nameInput.addEventListener('input', majPreview);
+    majPreview();
+})();
+
+// ---------- Changement de couleur à tout moment (dans le chat) ----------
+function initColorPicker() {
+    const picker = document.getElementById('colorPicker');
+    let timer = null;
+    picker.addEventListener('input', () => {
+        clearTimeout(timer);
+        // petit délai pour ne pas écrire dans Firestore à chaque micro-mouvement du curseur
+        timer = setTimeout(async () => {
+            try {
+                await db.collection("users").doc(currentUserDocId).update({ color: picker.value });
+                afficherNotification("Couleur mise à jour !");
+            } catch (e) {
+                console.error("Erreur changement de couleur:", e);
+                afficherNotification("Impossible de changer la couleur");
+            }
+        }, 400);
+    });
+}
+
+// Écouteurs d'événements pour le Login / Inscription
 document.getElementById('loginBtn').addEventListener('click', tenterConnexion);
+document.getElementById('registerBtn').addEventListener('click', creerCompte);
 [document.getElementById('loginId'), document.getElementById('loginPwd')].forEach(input => {
     input.addEventListener('keydown', (e) => { if (e.key === 'Enter') tenterConnexion(); });
+});
+['regId', 'regPwd', 'regPwd2'].forEach(id => {
+    document.getElementById(id).addEventListener('keydown', (e) => { if (e.key === 'Enter') creerCompte(); });
 });
 
 // Déconnexion volontaire (Bouton Quitter)
 document.getElementById('logoutBtn').addEventListener('click', async () => {
-    if (currentUserDocId) {
-        await db.collection("users").doc(currentUserDocId).update({ isOnline: false });
-    }
+    await passerHorsLigne();
     window.location.reload();
 });
 
-// SÉCURITÉ : Déconnexion automatique si fermeture de l'onglet, du navigateur ou reload
-window.addEventListener('beforeunload', () => {
-    if (currentUserDocId) {
-        // Met à jour Firestore juste avant la fermeture de la page
-        db.collection("users").doc(currentUserDocId).update({ isOnline: false });
-    }
-});
+// Fermeture de l'onglet / du navigateur (le heartbeat gère les cas où ceci échoue : crash, mobile, coupure réseau)
+window.addEventListener('pagehide', passerHorsLigne);
+window.addEventListener('beforeunload', passerHorsLigne);
 
 // Affichage de la liste des membres et de leur état
 function initUsersPresence() {
     const usersList = document.getElementById('usersList');
-    db.collection("users").onSnapshot(snap => {
+    let docs = [];
+
+    function dessinerMembres() {
         usersList.innerHTML = "";
-        snap.forEach(doc => {
-            const user = doc.data();
+        docs.forEach(user => {
             const div = document.createElement('div');
             div.className = 'user-item';
-            div.innerHTML = `<div class="status-indicator ${user.isOnline ? 'online' : 'offline'}"></div><span>${user.id}</span>`;
+            div.innerHTML = `<div class="status-indicator ${estEnLigne(user) ? 'online' : 'offline'}"></div><span class="color-dot" style="background:${escapeHtml(couleurUser(user.id))}"></span><span>${escapeHtml(user.id)}</span>`;
             usersList.appendChild(div);
         });
+    }
+
+    db.collection("users").onSnapshot(snap => {
+        usersMap = {};
+        docs = snap.docs.map(d => d.data({ serverTimestamps: 'estimate' }));
+        docs.forEach(u => { usersMap[u.id] = u; });
+        dessinerMembres();
+        renderMessages(); // une couleur a pu changer
     });
+
+    // Rafraîchit l'état : quelqu'un qui n'envoie plus de signal passe hors ligne
+    setInterval(dessinerMembres, 15000);
+}
+
+// Dessine tous les messages avec la couleur ACTUELLE de leur auteur
+function renderMessages() {
+    const chatBox = document.getElementById('chatBox');
+    const proche = chatBox.scrollHeight - chatBox.scrollTop - chatBox.clientHeight < 60;
+    chatBox.innerHTML = "";
+    cachedMessages.forEach(m => {
+        const div = document.createElement('div');
+        const colorClass = m.sender === currentUsername ? 'sent' : 'received';
+        const displayName = LEGACY_NAMES[m.sender] || m.sender;
+        const userColor = couleurUser(m.sender);
+        div.style.background = userColor;
+        div.style.borderColor = userColor;
+        div.style.color = couleurTexte(userColor);
+
+        div.className = `message ${colorClass}`;
+        const time = m.createdAt ? new Date(m.createdAt.toDate()).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '...';
+        div.innerHTML = `<div class="message-info"><b>${escapeHtml(displayName)}</b> <span>${time}</span></div><div class="message-text">${escapeHtml(m.text)}</div>`;
+        chatBox.appendChild(div);
+    });
+    if (proche) chatBox.scrollTop = chatBox.scrollHeight;
 }
 
 // Initialisation de la section Chat
@@ -140,23 +365,9 @@ function initChat() {
 
     // Écoute en temps réel des messages
     db.collection("messages").orderBy("createdAt", "asc").onSnapshot(snap => {
-        chatBox.innerHTML = "";
-        snap.forEach(doc => {
-            const m = doc.data();
-            const div = document.createElement('div');
-            let colorClass = m.sender === currentUsername ? 'sent' : 'received';
-            let displayName = m.sender;
-            
-            // Attribution des noms et styles selon les rôles du projet
-            if (m.sender === "Ghost") { colorClass += " color-ghost"; displayName = "Lorenzo"; }
-            else if (m.sender === "Chicky7") { colorClass += " color-chicky"; displayName = "Sabry"; }
-            else if (m.sender === "Dev") { colorClass += " color-dev"; displayName = "Enzo"; }
-            
-            div.className = `message ${colorClass}`;
-            const time = m.createdAt ? new Date(m.createdAt.toDate()).toLocaleTimeString([], {hour:'2-digit', minute:'2-digit'}) : '...';
-            div.innerHTML = `<div class="message-info"><b>${displayName}</b> <span>${time}</span></div><div class="message-text">${m.text}</div>`;
-            chatBox.appendChild(div);
-        });
+        cachedMessages = snap.docs.map(d => d.data());
+        renderMessages();
+        const chatBox = document.getElementById('chatBox');
         chatBox.scrollTop = chatBox.scrollHeight;
     });
 }

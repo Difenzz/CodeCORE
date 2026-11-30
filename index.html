@@ -3,8 +3,11 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>EcoleDirecte</title>
-    <link rel="icon" type="image/png" sizes="32x32" href="ed.png">
+    <title>CodeCORE | Chat &amp; Code</title>
+    <meta name="description" content="CodeCORE : chat et éditeur de code collaboratif en temps réel.">
+    <meta name="theme-color" content="#0a0a0b">
+    <link rel="icon" type="image/svg+xml" href="favicon.svg">
+    <link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
     <link rel="stylesheet" href="style.css">
     <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-app-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-firestore-compat.js"></script>
@@ -14,14 +17,43 @@
 <body>
 
 <div id="login-screen" class="login-overlay">
-    <div class="login-box">
+    <!-- Connexion -->
+    <div class="login-box" id="loginPanel">
         <div class="status-dot status-dot-centered"></div>
         <h2>Login</h2>
         <br>
-        <input type="text" id="loginId" placeholder="Identifiant" autocomplete="off">
+        <input type="text" id="loginId" placeholder="Pseudo" autocomplete="off">
         <input type="password" id="loginPwd" placeholder="Mot de passe">
         <button id="loginBtn">Se connecter</button>
         <p id="loginError" class="error-msg">Identifiants incorrects</p>
+        <p class="switch-text">Pas de compte ? <a href="#" id="showRegister">Créer un compte</a></p>
+    </div>
+
+    <!-- Création de compte -->
+    <div class="login-box" id="registerPanel" style="display: none;">
+        <div class="status-dot status-dot-centered"></div>
+        <h2>Créer un compte</h2>
+        <br>
+        <input type="text" id="regId" placeholder="Pseudo (3 à 20 caractères)" maxlength="20" autocomplete="off">
+        <input type="password" id="regPwd" placeholder="Mot de passe (6 caractères min.)">
+        <input type="password" id="regPwd2" placeholder="Confirmer le mot de passe">
+
+        <div class="color-field">
+            <label for="regColor">Ta couleur dans le chat</label>
+            <div class="color-row">
+                <input type="color" id="regColor" value="#3b82f6">
+                <div class="swatches" id="regSwatches"></div>
+            </div>
+            <div class="message color-preview" id="regPreview">
+                <div class="message-info"><b id="regPreviewName">Pseudo</b> <span>12:00</span></div>
+                <div class="message-text">Voilà à quoi ressembleront tes messages !</div>
+            </div>
+            <small class="hint">Tu pourras la changer à tout moment depuis le chat.</small>
+        </div>
+
+        <button id="registerBtn">Créer mon compte</button>
+        <p id="registerError" class="error-msg"></p>
+        <p class="switch-text">Déjà un compte ? <a href="#" id="showLogin">Se connecter</a></p>
     </div>
 </div>
 
@@ -30,7 +62,7 @@
         <div class="chat-header">
             <div class="status-dot"></div>
             <div class="chat-info">
-                <h2 class="chat-title">DarkRoom Chat</h2>
+                <h2 class="chat-title">CodeCORE Chat</h2>
                 <p id="user-display" class="user-subtitle">Utilisateur : ...</p>
             </div>
             <div class="members-dropdown">
@@ -39,6 +71,9 @@
                     <div id="usersList" class="users-list"></div>
                 </div>
             </div>
+            <label class="color-picker-wrap" title="Changer la couleur de mes messages">
+                <input type="color" id="colorPicker" value="#3b82f6">
+            </label>
             <button id="logoutBtn" class="btn-logout">Quitter</button>
         </div>
         <div class="messages-area" id="chatBox"></div>

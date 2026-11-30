@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <defs>
+    <linearGradient id="neon" x1="12" y1="12" x2="52" y2="54" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#22d3ee"/>
+      <stop offset="0.55" stop-color="#3b82f6"/>
+      <stop offset="1" stop-color="#8b5cf6"/>
+    </linearGradient>
+    <linearGradient id="edge" x1="0" y1="0" x2="64" y2="64" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#22d3ee" stop-opacity="0.9"/>
+      <stop offset="1" stop-color="#8b5cf6" stop-opacity="0.9"/>
+    </linearGradient>
+    <filter id="glow" x="-30%" y="-30%" width="160%" height="160%">
+      <feGaussianBlur stdDeviation="2.2"/>
+    </filter>
+  </defs>
+  <rect x="2" y="2" width="60" height="60" rx="14" fill="#0a0a0b"/>
+  <rect x="3.5" y="3.5" width="57" height="57" rx="12.5" fill="none" stroke="url(#edge)" stroke-width="2"/>
+  <!-- lueur néon -->
+  <g fill="none" stroke="url(#neon)" stroke-linejoin="miter" stroke-linecap="square" filter="url(#glow)" opacity="0.9">
+    <path d="M17 19 H46 L28 49" stroke-width="7"/>
+  </g>
+  <!-- le 7 -->
+  <g fill="none" stroke="url(#neon)" stroke-linejoin="miter" stroke-linecap="square">
+    <path d="M17 19 H46 L28 49" stroke-width="6"/>
+    <path d="M24 34 H37" stroke-width="3.5"/>
+  </g>
+  <!-- détails tech -->
+  <path d="M50 12 h5 v5" fill="none" stroke="#22d3ee" stroke-width="1.6" stroke-linecap="square" opacity="0.8"/>
+  <path d="M14 52 h-5 v-5" fill="none" stroke="#8b5cf6" stroke-width="1.6" stroke-linecap="square" opacity="0.8"/>
+</svg>
